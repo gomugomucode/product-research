@@ -33,31 +33,82 @@ def github(repo, day):
     raise ValueError("Commit volume exceeds limit")
 
 
-def pull(source, target, day):
-    if source == "github":
-        return github(target, day)
-    if source not in ("ga4", "search"):
-        raise ValueError("Unsupported source")
+def google_session(source):
     scope = "analytics.readonly" if source == "ga4" else "webmasters.readonly"
-    creds = service_account.Credentials.from_service_account_file(
-        os.environ["GOOGLE_APPLICATION_CREDENTIALS"],
-        scopes=["https://www.googleapis.com/auth/"+scope])
-    with AuthorizedSession(creds) as client:
-        dates = {"startDate": day, "endDate": day}
-        if source == "ga4":
+    credentials = json.loads(os.environ["GOOGLE_CREDENTIALS_JSON"]) if os.getenv("GOOGLE_CREDENTIALS_JSON") else None
+    factory = service_account.Credentials
+    options = {"scopes":["https://www.googleapis.com/auth/"+scope]}
+    creds = (factory.from_service_account_info(credentials, **options) if credentials else
+             factory.from_service_account_file(os.environ["GOOGLE_APPLICATION_CREDENTIALS"], **options))
+    return AuthorizedSession(creds)
+
+
+GA_METRICS = {
+    "sessions":"sessions", "active_users":"activeUsers", "page_views":"screenPageViews",
+    "engaged_sessions":"engagedSessions", "engagement_seconds":"userEngagementDuration",
+    "conversions":"keyEvents"
+}
+GA_DIM = {"day":"date","week":"isoYearIsoWeek","month":"yearMonth","channel":"sessionDefaultChannelGroup",
+          "device":"deviceCategory","country":"country","city":"city","page":"pagePath","browser":"browser"}
+
+
+def google_report(source,target,start,end,dimension="total"):
+    dates = {"startDate":str(start),"endDate":str(end)}
+    with google_session(source) as client:
+        if source=="ga4":
             if not target.isdigit():
                 raise ValueError("Invalid property")
-            url = f"https://analyticsdata.googleapis.com/v1beta/properties/{target}:runReport"
-            body = {"dateRanges": [dates], "metrics": [{"name":"sessions"},{"name":"activeUsers"}]}
-        else:
+            base = f"https://analyticsdata.googleapis.com/v1beta/properties/{target}:"
+            if dimension=="live":
+                url = base+"runRealtimeReport"
+                body = {"metrics":[{"name":"activeUsers"}]}
+            else:
+                url = base+"runReport"
+                body = {"dateRanges":[dates],"metrics":[{"name":v} for v in GA_METRICS.values()]}
+                if dimension!="total":
+                    body["dimensions"]=[{"name":GA_DIM[dimension]}]
+                    if dimension not in ("day","week","month"):
+                        order = "screenPageViews" if dimension=="page" else "sessions"
+                        body.update(limit="50",orderBys=[{"metric":{"metricName":order},"desc":True}])
+        elif source=="search":
             url = "https://www.googleapis.com/webmasters/v3/sites/"+quote(target,safe="")+"/searchAnalytics/query"
-            body = dates
-        res = client.post(url, json=body, timeout=15)
-        res.raise_for_status()
-        rows = res.json().get("rows", [])
-        if not rows:
-            return {}
-        if source == "ga4":
-            values = rows[0]["metricValues"]
-            return {"sessions":int(values[0]["value"]), "active_users":int(values[1]["value"])}
-        return {key:int(rows[0][key]) for key in ("clicks","impressions")}
+            body = {**dates,"rowLimit":500 if dimension=="day" else 50,"dataState":"all"}
+            if dimension!="total":
+                body["dimensions"]=["date" if dimension=="day" else dimension]
+        else:
+            raise ValueError("Unknown provider")
+        response=client.post(url,json=body,timeout=18)
+        response.raise_for_status()
+        raw=response.json().get("rows",[])
+    output=[]
+    for row in raw:
+        if source=="ga4":
+            names=["active_users"] if dimension=="live" else list(GA_METRICS)
+            values={k:float(v["value"]) for k,v in zip(names,row["metricValues"],strict=True)}
+            label=row.get("dimensionValues",[{"value":"total"}])[0]["value"]
+        else:
+            values={k:float(row[k]) for k in ("clicks","impressions","position")}
+            values["ctr"]=100*row["ctr"]
+            label=row.get("keys",["total"])[0]
+        output.append({"label":label,**values})
+    return output
+
+
+def pull(source,target,day):
+    if source=="github":
+        return github(target,day)
+    rows=google_report(source,target,day,day)
+    if not rows:
+        return {}
+    keys=GA_METRICS if source=="ga4" else ("clicks","impressions")
+    return {k:rows[0][k] for k in keys}
+
+
+def clarity_snapshot(token):
+    res=requests.get("https://www.clarity.ms/export-data/api/v1/project-live-insights",
+                     params={"numOfDays":1},headers={"Authorization":"Bearer "+token},
+                     timeout=15,allow_redirects=False)
+    if res.status_code!=200:
+        raise ValueError("Clarity unavailable")
+    return [{"label":r["metricName"],"metrics":r.get("information",[])[:10]} for r in res.json()
+            if any(k in r["metricName"].lower() for k in ("click","scroll","engagement","traffic","browser","device"))]

@@ -99,7 +99,7 @@ def upload(body:Import,pair=Depends(scope)):
 
 
 class Record(BaseModel):
-    kind: Literal["task","competitor","milestone"]
+    kind: Literal["task","competitor","milestone","research"]
     title: Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=120)]
     owner: str = Field(default="",max_length=80)
     due: date | None = None
@@ -118,9 +118,9 @@ def save_record(pair,kind,title,details):
 
 @router.post("/{org}/{project}/records")
 def record(body:Record,pair=Depends(scope)):
-    if body.kind=="competitor" and not body.url:
+    if body.kind in ("competitor","research") and not body.url:
         raise HTTPException(422,"Provide a public source URL")
-    if body.kind!="competitor" and not body.due:
+    if body.kind not in ("competitor","research") and not body.due:
         raise HTTPException(422,"Provide a deadline")
     save_record(pair,body.kind,body.title,body.model_dump(mode="json"))
     return {"saved":1}
@@ -134,7 +134,13 @@ def sync_one(pair,source,day):
         data = pull(source,target,day.isoformat())
     except Exception:
         raise HTTPException(502,"Source request failed. Check access and quotas.")
-    return store(pair,source,{(day,k):v for k,v in data.items()}) if data else {"saved":0}
+    if not data:
+        return {"saved":0}
+    saved=store(pair,source,{(day,k):v for k,v in data.items()})
+    if source in ("ga4","search"):
+        from website import save
+        save((*pair,source,target,"daily-sync",day,day),[data])
+    return saved
 
 
 @router.post("/{org}/{project}/sync/{source}")

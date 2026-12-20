@@ -39,3 +39,11 @@ test('first assignment wins and repeat purchases count once',()=>{
     .map((event,time)=>({user:'a',event,time}))
   assert.deepEqual(results(rows.reverse(),{name:'cart',value:'Buy'}),{A:[1,1],B:[0,0]})
 })
+
+import {period,growth} from './app/intelligence/periods.mjs'
+test('calendar months include leap day and weekly periods do not overlap',()=>{
+  assert.deepEqual(period('month','2024-03-03'),{start:'2024-02-01',end:'2024-02-29',previous:{start:'2024-01-01',end:'2024-01-31'}})
+  assert.deepEqual(period('7','2026-01-01'),{start:'2025-12-25',end:'2025-12-31',previous:{start:'2025-12-18',end:'2025-12-24'}})
+  assert.equal(growth(10,0),'—')
+  assert.equal(growth(12,10),'+20.0%')
+})

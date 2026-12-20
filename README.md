@@ -105,3 +105,12 @@ const stop = startRecording({page: '/pricing', send: sendToYourServer})
 // On cleanup:
 stop()
 ```
+
+## Website Analytics & Market Trends
+
+Visit /intelligence/analytics and sign in. Select or create a business project. Set BI_SOURCES on both API and worker as described above. Use GOOGLE_CREDENTIALS_JSON as a private alternative to a service-account file. Never expose Google keys to the frontend. Optional CLARITY_TOKENS is a private JSON mapping of org/project to the Clarity export token on API and worker. Keep tokens out of BI_SOURCES.
+
+- The scheduler revisits four complete days at 06:00 UTC. It stores daily metrics and the last successful nonempty import. Clarity archives a rolling 24-hour export once per day from configuration onward. Snapshot dates refer to collection time.
+- Interactive reports fetch the selected date range from the provider, cached for an hour by project, property and dimension. Realtime uses a one-minute cache. The dashboard uses Nepal preset dates. Provider time zones still determine each source day. Weekly groups start Monday. Boundary buckets cover only selected dates. Use Last calendar month for full month comparisons.
+- GA4 unique counts come from whole-period or grouped provider reports. Missing days stay blank. CTR uses total clicks divided by total impressions. Weighted search position uses impressions. Key events use the GA4 property configuration. The traffic alert requires seven previous consecutive reported days in range with a mean of at least 10 and a decline of at least 40%. Query opportunities require 1,000 impressions and CTR below 2%.
+- Market Research opens Google Trends for manual comparison and saves dated evidence. No automated Trends access or exact search volumes are assumed. Research titles are update keys. The separate legacy session viewer is operator-only.

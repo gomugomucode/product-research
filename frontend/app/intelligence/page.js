@@ -1,4 +1,6 @@
 'use client'
+import Website from './Website'
+import {usePathname} from 'next/navigation'
 import Script from 'next/script'
 import {useState,useRef,useEffect} from 'react'
 import Trend from './Trend'
@@ -22,6 +24,7 @@ async function api(token,path,body){
 }
 
 export default function Intelligence(){
+  const website=usePathname()==='/intelligence/analytics'
   const [session,setSession]=useState(null)
   const [message,say]=useState('')
   const [busy,wait]=useState(false)
@@ -31,11 +34,11 @@ export default function Intelligence(){
     try{const info=await api(token,'projects');setSession({...info,token});say('')}
     catch(e){say(e.message)}finally{wait(false)}
   }
-  if(session) return <Workspace session={session} logout={()=>setSession(null)}/>
+  if(session) return <Workspace website={website} session={session} logout={()=>setSession(null)}/>
   return <main className="bi">
     <a href="/">← Event analytics</a>
     <section className="mx-auto max-w-xl">
-      <b>YARSHA BYTE</b><h1>Business intelligence</h1>
+      <b>YARSHA BYTE</b><h1>{website?'Website Analytics & Market Trends':'Business intelligence'}</h1>
       <p>Sign in to manage projects, compare products and prepare client reports.</p>
       {clientId && <><Script src="https://accounts.google.com/gsi/client" onReady={()=>{
         const id=window.google.accounts.id
@@ -51,7 +54,8 @@ export default function Intelligence(){
   </main>
 }
 
-function Workspace({session,logout}){
+function Workspace({session,logout,website}){
+  const analytics=website
   const [projects,setProjects]=useState(session.projects)
   const [project,pick]=useState(projects[0]?identity(projects[0]):'')
   const [tab,open]=useState(tabs[0])
@@ -84,7 +88,11 @@ function Workspace({session,logout}){
         <button disabled={busy}>Create project</button>
       </form><p role="alert">{message}</p>
     </details>}
-    {project ? <>
+    <button className="screen" onClick={()=>{
+      history.pushState(null,'',analytics?'/intelligence':'/intelligence/analytics')
+
+    }}>{analytics?'← Business intelligence':'Website Analytics & Market Trends →'}</button>
+    {project && analytics ? <Website project={project} key={project} api={(path,body)=>api(session.token,project+'/'+path,body)}/> : project ? <>
       <nav>{tabs.map(x=><button key={x} aria-current={tab===x?'page':undefined} onClick={()=>open(x)}>{x}</button>)}</nav>
       <form onSubmit={e=>{e.preventDefault();change(fields(e.currentTarget))}}>
         <label>From<input type="date" required name="start" defaultValue={range.start}/></label>

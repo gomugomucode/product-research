@@ -41,6 +41,11 @@ def refresh(org,slug):
                 sync_one(pair,source,end-timedelta(days=offset))
             except Exception:
                 missing.append([source,offset])
+    from website import collect_clarity
+    try:
+        collect_clarity(pair,date.today())
+    except Exception:
+        missing.append(["clarity",0])
     data=report(pair,start,end)
     for key in ("records","sources"):
         data.pop(key)

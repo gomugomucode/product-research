@@ -80,3 +80,14 @@ input[type=range]{flex:1;accent-color:#5141cc}
 .bi .danger{color:#b24421}
 .bi small{display:block}
 @media print{.bi .screen,.bi form,.bi button,.bi nav{display:none!important}.bi section{break-inside:avoid}body{background:white}.bi .table{overflow:visible}.bi td{min-width:0}}
+
+.website{margin-top:22px}
+.website .filters{margin:18px 0;justify-content:flex-start}
+.website .grid section{min-width:0}
+.website section strong{font-variant-numeric:tabular-nums}
+.website .table th{white-space:nowrap}
+.website .table td:not(:first-child){font-variant-numeric:tabular-nums}
+.website article p{white-space:pre-wrap;overflow-wrap:anywhere}
+.website nav button{font-weight:550}
+.website input[type=checkbox]{display:inline}
+@media print{.website .filters{display:none}}

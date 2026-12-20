@@ -29,3 +29,11 @@ CREATE TABLE IF NOT EXISTS public.bi_records (
  PRIMARY KEY(org,project,kind,title),
  FOREIGN KEY(org,project) REFERENCES public.bi_projects(org,slug)
 );
+
+CREATE TABLE IF NOT EXISTS public.bi_web_cache (
+ org text NOT NULL, project text NOT NULL, source text NOT NULL,
+ target text NOT NULL, report text NOT NULL, first_day date NOT NULL, last_day date NOT NULL,
+ payload jsonb NOT NULL, synced_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(org,project,source,target,report,first_day,last_day),
+ FOREIGN KEY(org,project) REFERENCES public.bi_projects(org,slug)
+);

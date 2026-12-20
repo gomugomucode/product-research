@@ -202,3 +202,6 @@ def workers():
     except (KeyError, RedisError):
         pass
     raise HTTPException(503,"No recent scheduled heartbeat")
+
+from website import router as web_router
+app.include_router(web_router, prefix="/bi")
