@@ -64,3 +64,13 @@ Use authenticated server-side requests. POST /events accepts batches with event,
 - Logs selects Log: and Error: events. Automation creates one inbox notification per matching rule per incoming batch. Open Notifications or refresh the inbox to see the latest 200. No outbound messages are sent.
 - SQL editor accepts only the shown SELECT forms on yb_events, using name or visitor for grouping. Results span the database, limited to 500. Arbitrary SQL is unavailable.
 - Use a separate disposable database for tests. ISOLATED_TEST_DB=yes enables tests that leave fixtures in that database. Never set it for production.
+
+### Optional browser recorder
+
+Import startRecording from /interaction-recorder.mjs in your own application after consent. Pass a fixed route label and a send callback that relays each event to your own authenticated server. Your server must validate the fields, attach a pseudonymous visitor ID, rate-limit submissions and forward batches to FastAPI. Never proxy arbitrary operator endpoints. Stop on navigation or consent withdrawal. Mark excluded regions with data-private.
+
+```js
+const stop = startRecording({page: '/pricing', send: sendToYourServer})
+// On cleanup:
+stop()
+```
