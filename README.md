@@ -1,6 +1,18 @@
-# YarshaByte Intelligence
+# Product Intelligence
 
-The new business workspace lives at **/intelligence**. The original event dashboard stays at **/**. Its operator key has global access. Never issue this key to a client. Google members can access only business data in their assigned organizations. Legacy raw events and project-level business data are separate.
+Open / for the PM and CPO research workspace. Quick analysis processes pasted comments in this tab only. Sign in to persist work in Neon. Admins create one project per product using a name or URL. The workspace ID is an organization slug. Use a distinct workspace for data that must not be shared across teams. Existing organization members can view and edit research in all projects in their organization.
+
+1. Edit the product brief, pricing, audience, features and SWOT. Discover searches GitHub issues by repository, Hacker News comments by keyword and US App Store listings by name. These are on-demand public previews. Save relevant evidence individually. Submitted URLs are evidence links, not crawler targets.
+2. Feedback accepts manual entries, authorized CSV exports and anonymous survey responses. CSV columns are text,source,url,rating,day,theme,sentiment. Only text is mandatory. Dates use YYYY-MM-DD, ratings 1–5 and labels Auto, Positive, Neutral or Negative. Up to 500 entries per batch. Exact normalized repeats on the same day, source, URL and rating are collapsed. Avoid personal information. Share survey links only with intended recipients and close them when done. Anyone with the link can respond.
+3. Automatic labels use simple English vocabulary, short negation rules and keyword matches. Explicit sentiment overrides stars, which override language. Neutral can include unrecognized text. Verify before acting. Counts measure entries, not people. Results include the latest 5,000 project research records.
+4. Compare manually verified alternatives. Feature gaps use comma-separated exact names after trimming and lowercasing. Track dated KPI observations and import pseudonymous event JSON from /events. The behavior summary replaces the previous one. Raw event IDs are not stored by this import.
+5. Link comments to roadmap items. Use consistent reach periods and person-months for RICE. Existing initiative names update in place. Record decisions and print a report. Public sentiment is a selected sample and cannot establish total demand.
+
+No AI models or external inference services are used. External APIs may have quotas. The /events dashboard is a separate global operator dataset. Business KPIs and website analytics remain available in the same signed-in workspace.
+
+## Business intelligence
+
+The new business workspace lives at **/intelligence**. The event dashboard is at **/events**. Its operator key has global access. Never issue this key to a client. Google members can access only business data in their assigned organizations. Legacy raw events and project-level business data are separate.
 
 ## Run the stack
 

@@ -91,3 +91,26 @@ input[type=range]{flex:1;accent-color:#5141cc}
 .website nav button{font-weight:550}
 .website input[type=checkbox]{display:inline}
 @media print{.website .filters{display:none}}
+
+.pi{margin-top:24px;overflow-wrap:anywhere}
+.pi .mast{display:grid;grid-template-columns:1.2fr 1fr;align-items:center;gap:36px;padding:6%;border-radius:24px;background:#17243c;color:white}
+.pi .mast>div:first-child b,.pi .mast a{color:#8ee0cc}
+.pi .mast>div:first-child h1{font-size:clamp(34px,4vw,56px);line-height:1.08;letter-spacing:-.04em;margin-top:24px}
+.pi .mast>div:first-child p{color:#c1cde3;font-size:18px}
+.pi .mast section{color:#192540}
+.pi .mast form input{width:100%}
+.pi .stripe{display:flex;gap:7px;height:70px;align-items:end}
+.pi .stripe i{width:7%;height:40%;background:#9c97fc;border-radius:4px}
+.pi .stripe i:nth-child(2n){height:65%}
+.pi .stripe i:nth-child(3n){height:85%;background:#71d7c4}
+.pi .stripe i:last-child{height:100%;background:#71d7c4}
+.pi nav{background:#e4e6f3;border-radius:14px;padding:6px}
+.pi section strong{font-variant-numeric:tabular-nums}
+.pi article{padding:16px 0}
+.pi blockquote{border-left:3px solid #8f87e3;padding:8px 16px;margin:12px 0}
+.pi input[type=checkbox]{display:inline}
+.pi summary,.bi summary{padding:12px 0;font-weight:600;color:#5141cc}
+.pi label{max-width:100%}
+.pi p[role=status]:not(:empty){position:sticky;top:6px;background:#f1efff;padding:12px;border-radius:10px;z-index:4}
+@media(max-width:760px){.pi .mast{grid-template-columns:1fr;gap:14px}.bi nav{flex-wrap:nowrap}.pi input{min-width:0}.pi .stripe{display:none}}
+@media print{.pi section{break-inside:auto}.pi article,.pi tr{break-inside:avoid}.bi details{display:none}.pi table{font-size:11px}}

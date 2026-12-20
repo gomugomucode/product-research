@@ -205,3 +205,6 @@ def workers():
 
 from website import router as web_router
 app.include_router(web_router, prefix="/bi")
+
+from product import router as product_router
+app.include_router(product_router, prefix="/bi")

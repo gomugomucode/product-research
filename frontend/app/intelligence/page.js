@@ -1,4 +1,5 @@
 'use client'
+import Product,{Welcome} from '../Product'
 import Website from './Website'
 import {usePathname} from 'next/navigation'
 import Script from 'next/script'
@@ -24,7 +25,8 @@ async function api(token,path,body){
 }
 
 export default function Intelligence(){
-  const website=usePathname()==='/intelligence/analytics'
+  const path=usePathname()
+  const website=path==='/intelligence/analytics'
   const [session,setSession]=useState(null)
   const [message,say]=useState('')
   const [busy,wait]=useState(false)
@@ -34,12 +36,12 @@ export default function Intelligence(){
     try{const info=await api(token,'projects');setSession({...info,token});say('')}
     catch(e){say(e.message)}finally{wait(false)}
   }
-  if(session) return <Workspace website={website} session={session} logout={()=>setSession(null)}/>
-  return <main className="bi">
-    <a href="/">← Event analytics</a>
+  if(session) return <Workspace path={path} website={website} session={session} logout={()=>setSession(null)}/>
+  const signin=<>
+    <a href="/events">Event analytics ↗</a>
     <section className="mx-auto max-w-xl">
-      <b>YARSHA BYTE</b><h1>{website?'Website Analytics & Market Trends':'Business intelligence'}</h1>
-      <p>Sign in to manage projects, compare products and prepare client reports.</p>
+      <b>PRODUCT INTELLIGENCE</b><h1>{path==='/'?'Open your workspace':website?'Website Analytics & Market Trends':'Business intelligence'}</h1>
+      <p>Sign in to save feedback, compare competitors and plan your roadmap.</p>
       {clientId && <><Script src="https://accounts.google.com/gsi/client" onReady={()=>{
         const id=window.google.accounts.id
         id.initialize({client_id:clientId,callback:r=>login(r.credential)})
@@ -51,10 +53,11 @@ export default function Intelligence(){
       </form>
       <p role="alert">{message}</p>
     </section>
-  </main>
+  </>
+  return path==='/'?<Welcome>{signin}</Welcome>:<main className="bi">{signin}</main>
 }
 
-function Workspace({session,logout,website}){
+function Workspace({session,logout,website,path}){
   const analytics=website
   const [projects,setProjects]=useState(session.projects)
   const [project,pick]=useState(projects[0]?identity(projects[0]):'')
@@ -67,32 +70,38 @@ function Workspace({session,logout,website}){
     const form=e.currentTarget
     wait(true)
     try{
-      const p=await api(session.token,'projects',fields(form))
+      const raw=fields(form)
+      const name=raw.product?.trim()
+      if(raw.product!==undefined&&!name)throw Error('Enter a product name or URL.')
+      if(/^https?:\/\//i.test(name||''))new URL(name)
+      const slug=raw.slug||name?.toLowerCase().replace(/^https?:\/\//,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,48)||'product-'+Date.now()
+      const p=await api(session.token,'projects',{org:raw.org,slug,currency:raw.currency||'USD'})
       setProjects([...projects,p]);pick(identity(p));form.reset();say('')
+      if(name){
+        const url=/^https?:\/\//i.test(name)?name:undefined
+        await api(session.token,identity(p)+'/item',{kind:'profile',title:name,url})
+      }
     }catch(err){say(err.message)}finally{wait(false)}
   }
   return <main className="bi">
-    <div className="row screen"><a href="/">← Event analytics</a><button onClick={logout}>Sign out</button></div>
-    <p>YARSHA BYTE　 /　 INTELLIGENCE</p>
-    <div className="row"><h1>{project || 'New workspace'}</h1>
+    <div className="row screen"><b>◈ Product Intelligence</b><a href="/events">Event analytics ↗</a><button onClick={logout}>Sign out</button></div>
+    <nav className="screen">{[['/','Product research'],['/intelligence','Business KPIs'],['/intelligence/analytics','Website & market trends']].map(([url,label])=><button key={url} aria-current={path===url?'page':undefined} onClick={()=>history.pushState(null,'',url)}>{label}</button>)}</nav>
+    <div className="row"><b>{project || 'New workspace'}</b>
       {!!projects.length && <select className="screen" aria-label="Project" value={project} onChange={e=>pick(e.target.value)}>
         {projects.map(p=><option key={identity(p)}>{identity(p)}</option>)}
       </select>}
     </div>
     {session.admin && <details className="screen" open={!projects.length}>
-      <summary>Create an organization or project</summary>
+      <summary>Add product or project</summary>
       <form onSubmit={create}>
-        {['org','slug'].map(name=><label key={name}>{name==='org'?'Organization':'Project'}
+        {path==='/'?<><label>Workspace ID<input name="org" defaultValue={project.split('/')[0]||'research'} pattern={"[a-z0-9][a-z0-9_\\-]*"} required maxLength={48}/></label>
+          <label>Product name or URL<input name="product" placeholder="Product or https://…" maxLength={160} required/></label></>:['org','slug'].map(name=><label key={name}>{name==='org'?'Organization':'Project'}
           <input name={name} required pattern={"[a-z0-9][a-z0-9_\\-]*"} maxLength={48} placeholder={name==='org'?'yarshabyte':'website'}/></label>)}
         <label>Currency<input name="currency" pattern="[A-Z]{3}" required defaultValue="NPR" size="5"/></label>
-        <button disabled={busy}>Create project</button>
+        <button disabled={busy}>{path==='/'?'Add product':'Create project'}</button>
       </form><p role="alert">{message}</p>
     </details>}
-    <button className="screen" onClick={()=>{
-      history.pushState(null,'',analytics?'/intelligence':'/intelligence/analytics')
-
-    }}>{analytics?'← Business intelligence':'Website Analytics & Market Trends →'}</button>
-    {project && analytics ? <Website project={project} key={project} api={(path,body)=>api(session.token,project+'/'+path,body)}/> : project ? <>
+    {project && path==='/' ? <Product key={project} admin={session.admin} project={project} api={(path,body)=>api(session.token,project+'/'+path,body)}/> : project && analytics ? <Website project={project} key={project} api={(path,body)=>api(session.token,project+'/'+path,body)}/> : project ? <>
       <nav>{tabs.map(x=><button key={x} aria-current={tab===x?'page':undefined} onClick={()=>open(x)}>{x}</button>)}</nav>
       <form onSubmit={e=>{e.preventDefault();change(fields(e.currentTarget))}}>
         <label>From<input type="date" required name="start" defaultValue={range.start}/></label>

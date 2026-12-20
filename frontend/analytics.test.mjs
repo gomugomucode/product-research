@@ -47,3 +47,14 @@ test('calendar months include leap day and weekly periods do not overlap',()=>{
   assert.equal(growth(10,0),'—')
   assert.equal(growth(12,10),'+20.0%')
 })
+
+import {classify,insights,rice,gaps} from './app/research.mjs'
+test('feedback signals and decision scores are deterministic',()=>{
+  const a=classify({text:'Not easy. Please add export'})
+  assert.equal(a.sentiment,'Negative')
+  assert.equal(a.request,true)
+  assert.equal(classify({text:'Bad',rating:5}).sentiment,'Positive')
+  assert.equal(insights([a]).groups[0].pain,1)
+  assert.deepEqual(gaps('Chat, search','Search, Video'),['Video'])
+  assert.equal(rice({reach:100,confidence:80,impact:2,effort:4}),40)
+})

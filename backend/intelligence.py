@@ -155,7 +155,7 @@ def report(pair,start,end):
         rows = conn.execute("""SELECT day,metric,amount FROM bi_daily WHERE org=%s AND project=%s
                                AND day BETWEEN %s AND %s ORDER BY day""",(*pair,start,end)).fetchall()
         records = conn.execute("""SELECT kind,title,details,changed FROM bi_records
-            WHERE org=%s AND project=%s ORDER BY changed DESC""",pair).fetchall()
+            WHERE org=%s AND project=%s AND kind IN ('snapshot','competitor','task','milestone','research') ORDER BY changed DESC""",pair).fetchall()
     return {**summarize(rows),"records":records,"sources":list(configured().get("/".join(pair),{}))}
 
 

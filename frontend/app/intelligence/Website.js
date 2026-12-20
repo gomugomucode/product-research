@@ -116,7 +116,7 @@ export default function Website({api}){
         {notes.clarity_enabled&&!notes.clarity.length && <p>No snapshots for these dates.</p>}
         {notes.clarity.map(row=><details key={row.first_day}><summary>{time(row.synced_at)}</summary>
           {row.payload.map(m=><div key={m.label}><b>{m.label}</b><pre>{JSON.stringify(m.metrics,null,2)}</pre></div>)}</details>)}
-        <a href="/">Open separate event dashboard and session replay</a></section>}
+        <a href="/events">Open separate event dashboard and session replay</a></section>}
       {tab===4 && notes && <Research api={api} range={range} notes={notes} refresh={()=>retry(reload+1)}/>}
     </>}
   </div>
