@@ -1,9 +1,10 @@
 'use client'
 
+import Tools,{tools} from './Tools'
 import {useEffect, useState} from 'react'
 import {breakdown, demo, report, validate} from './analytics.mjs'
 
-const pages = ['Overview','Product analytics','Activity','People','Web analytics','Error tracking','Saved reports','Setup']
+const pages = ['Overview','Product analytics','Activity','People','Web analytics','Error tracking','Saved reports','Setup',...tools]
 
 export default function Dashboard() {
   const [rows, setRows] = useState([])
@@ -128,7 +129,7 @@ export default function Dashboard() {
           if(e.key==='Escape') setFind('')
         }}/>
       <nav>{links.map(name=><button key={name} aria-current={view===name?'page':undefined}
-        onClick={()=>{setFilter('');go(name)}}><span aria-hidden="true">{['◈','▥','↗','◎','◉','△','☆','⚙'][pages.indexOf(name)]}</span>{name}</button>)}
+        onClick={()=>{setFilter('');go(name)}}><span aria-hidden="true">{['◈','▥','↗','◎','◉','△','☆','⚙'][pages.indexOf(name)] || "◇"}</span>{name}</button>)}
         {!links.length && <p>No matching tools</p>}
       </nav>
     </aside>
@@ -155,6 +156,7 @@ export default function Dashboard() {
       </div>
       <p>{key ? 'Connected · New events are saved to PostgreSQL' : 'Sandbox · Changes stay in this tab until reload or connection'} · Latest 100,000 events</p>
       <div id="status" role="alert">{busy ? 'Working…' : message}</div>
+      {tools.includes(view) && <Tools key={view+Boolean(key)+days} view={view} token={key} rows={events} append={append}/>}
       {!rows.length && view!=='Setup' && <section>No events yet. <button onClick={()=>go('Setup')}>View setup</button></section>}
       {view==='Overview' && <>
       <div className="grid">

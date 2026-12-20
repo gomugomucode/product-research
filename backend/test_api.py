@@ -18,3 +18,24 @@ def test_round_trip():
         finally:
             with connect() as db:
                 db.execute("DELETE FROM yb_events WHERE visitor = %s", (visitor,))
+
+
+def test_workspace_tools():
+    if os.getenv("ISOLATED_TEST_DB") != "yes":
+        import pytest
+        pytest.skip("Only run on isolated disposable databases")
+    headers = {"Authorization": "Bearer " + os.environ["ANALYTICS_KEY"]}
+    with TestClient(app, headers=headers) as client:
+        for kind in ["Flag", "Experiment", "Survey", "Rule"]:
+            config = dict(kind=kind, name="smoke", percent=100, enabled=True, value="Visit")
+            assert client.post("/tools", json=config).status_code == 200
+        assignment = client.post("/evaluate", json={"user":"demo"}).json()
+        assert assignment == {"Flag":{"smoke":True},"Experiment":{"smoke":"B"},"Survey":{"smoke":"Visit"}}
+        event = dict(event="Visit", user="demo", time=time.time_ns()//1000000)
+        assert client.post("/events", json=[event]).status_code == 201
+        alert = client.get("/tools").json()["alerts"][0]
+        assert client.post(f"/seen/{alert['id']}").status_code == 200
+        assert client.get("/tools").json()["alerts"][0]["seen"]
+        query = "SELECT name, count(*) FROM yb_events GROUP BY name LIMIT 50"
+        assert client.post("/query", json={"sql":query}).json()[0]["name"] == "Visit"
+        assert client.post("/query", json={"sql":"SELECT * FROM yb_tools"}).status_code == 400

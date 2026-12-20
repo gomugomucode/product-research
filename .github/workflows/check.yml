@@ -1,0 +1,41 @@
+name: Dashboard checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_ci
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test Python API with disposable Postgres
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://postgres:isolated_ci@localhost:5432/postgres
+          ANALYTICS_KEY: isolated-ci-key-for-localhost-only-001
+          ISOLATED_TEST_DB: 'yes'
+        run: |
+          pip install -r requirements.txt pytest httpx
+          python -m pytest -q
+      - name: Test and build dashboard
+        working-directory: frontend
+        run: |
+          npm install
+          npm test
+          npm run build

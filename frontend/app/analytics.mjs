@@ -23,6 +23,7 @@ export function demo(){
    const time=now-d*86400000-3600000-i*60000,user='visitor-'+d+'-'+i
    rows.push({user,time,event:'Visit'})
    rows.push({user,time:time+10000,event:i%2?'Page: /pricing':'Page: /docs'})
+   rows.push({user,time:time+15000,event:'Click: '+(30+i%20)+','+(20+(i*d)%60)})
    if(i%13===0)rows.push({user,time:time+20000,event:'Error: Request timeout'})
    if(i%3)rows.push({user,time:time+300000,event:'Sign up'})
    if(i%3&&i%4===1)rows.push({user,time:time+900000,event:'Purchase'})

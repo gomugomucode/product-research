@@ -20,3 +20,22 @@ test('page and error counts distinguish visitors from events',()=>{
   assert.deepEqual(breakdown(rows,'Web analytics'),[{label:'/',count:2,visitors:2,last:3}])
   assert.equal(breakdown(rows,'People')[0].count,3)
 })
+
+import {sessions,clicks,results} from './app/sessions.mjs'
+test('separate visitors, idle boundary, click attribution and invalid positions',()=>{
+  const rows=[
+    {user:'a',event:'Page: /pricing',time:1},
+    {user:'b',event:'Click: 120,1',time:2},
+    {user:'a',event:'Click: 50,20',time:3},
+    {user:'a',event:'Click: 0,100',time:1800003}
+  ]
+  assert.equal(sessions(rows).length,3)
+  assert.equal(clicks(rows).pages.get('/pricing'),1)
+  assert.equal(clicks(rows).pages.get('Unknown'),1)
+  assert.equal(clicks(rows).points.length,2)
+})
+test('first assignment wins and repeat purchases count once',()=>{
+  const rows=['Buy','Experiment: cart:A','Experiment: cart:B','Buy','Buy']
+    .map((event,time)=>({user:'a',event,time}))
+  assert.deepEqual(results(rows.reverse(),{name:'cart',value:'Buy'}),{A:[1,1],B:[0,0]})
+})

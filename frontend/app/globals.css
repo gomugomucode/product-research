@@ -54,3 +54,15 @@ section{padding:14px}
 h1{font-size:24px}
 table{font-size:13px}
 }
+
+article{padding:18px 0;border-top:1px solid #dde1ea}
+textarea,pre{display:block;box-sizing:border-box;width:100%;margin:16px 0;min-height:110px;padding:16px;font:14px/1.5 monospace;border:1px solid #d9deea;border-radius:10px;overflow:auto}
+pre{background:#192540;color:#e5edff;max-height:460px}
+label input{display:block;margin-top:6px}
+form{align-items:end}
+.heat,.stage{margin:20px 0;aspect-ratio:2;display:grid;background:#f4f6fb;border:1px solid #dde1ef;border-radius:12px;overflow:hidden}
+.heat{grid-template-columns:repeat(20,1fr)}
+.heat div{outline:1px solid white}
+.stage{position:relative;place-items:center;padding:12px}
+.stage i{position:absolute;width:22px;height:22px;border:4px solid #654ddd;background:#ad9bff88;transform:translate(-50%,-50%);border-radius:50%}
+input[type=range]{flex:1;accent-color:#5141cc}

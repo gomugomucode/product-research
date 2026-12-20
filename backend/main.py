@@ -1,3 +1,10 @@
+from pathlib import Path
+from typing import Literal
+import hashlib
+import re
+from dotenv import load_dotenv
+
+
 import os
 import time
 import secrets
@@ -8,6 +15,8 @@ import psycopg
 from psycopg.rows import dict_row
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field, StringConstraints, field_validator
+
+load_dotenv(Path(__file__).with_name(".env"))
 
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
@@ -41,13 +50,7 @@ async def lifespan(app):
     if len(os.getenv("ANALYTICS_KEY", "")) < 32:
         raise RuntimeError("Configure ANALYTICS_KEY with at least 32 characters")
     with connect() as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS yb_events (
-            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-            visitor varchar(100) NOT NULL,
-            name varchar(100) NOT NULL,
-            occurred_ms bigint NOT NULL
-        )""")
-        db.execute("CREATE INDEX IF NOT EXISTS yb_events_time ON yb_events (occurred_ms, id)")
+        db.execute(Path(__file__).with_name("schema.sql").read_text())
     yield
 
 
@@ -67,4 +70,92 @@ def ingest(batch: Annotated[list[Event], Field(min_length=1, max_length=100000)]
         with cursor.copy("COPY yb_events (visitor, name, occurred_ms) FROM STDIN") as stream:
             for row in batch:
                 stream.write_row((row.user, row.event, row.time))
+        for rule in db.execute("SELECT name,value FROM yb_tools WHERE kind='Rule' AND enabled").fetchall():
+            count = sum(row.event.startswith(rule["value"]) for row in batch)
+            if count:
+                db.execute("INSERT INTO yb_alerts(message) VALUES (%s)",
+                           (f"{rule['name']} · {count} events beginning with {rule['value']}",))
     return {"inserted": len(batch)}
+
+
+class Tool(BaseModel):
+    kind: Literal["Flag", "Experiment", "Survey", "Rule"]
+    name: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,40}$")]
+    value: Label
+    percent: int = Field(ge=0, le=100)
+    enabled: bool
+
+
+@app.get("/tools")
+def tools():
+    with connect() as db:
+        return {
+            "items": db.execute("SELECT * FROM yb_tools ORDER BY kind,name").fetchall(),
+            "alerts": db.execute("SELECT * FROM yb_alerts ORDER BY id DESC LIMIT 200").fetchall()
+        }
+
+
+@app.post("/tools")
+def configure(tool: Tool):
+    with connect() as db:
+        db.execute("""INSERT INTO yb_tools(kind,name,value,percent,enabled)
+            VALUES (%s,%s,%s,%s,%s) ON CONFLICT(kind,name) DO UPDATE
+            SET value=excluded.value, percent=excluded.percent, enabled=excluded.enabled""",
+            (tool.kind, tool.name, tool.value, tool.percent, tool.enabled))
+    return tool
+
+
+@app.post("/seen/{item_id}")
+def seen(item_id: int):
+    with connect() as db:
+        db.execute("UPDATE yb_alerts SET seen=true WHERE id=%s", (item_id,))
+    return {"seen": item_id}
+
+
+class Visitor(BaseModel):
+    user: Label
+
+
+@app.post("/evaluate")
+def evaluate(visitor: Visitor):
+    result = {"Flag": {}, "Experiment": {}, "Survey": {}}
+    with connect() as db:
+        for item in db.execute("SELECT * FROM yb_tools WHERE enabled AND kind != 'Rule'").fetchall():
+            kind, name = item["kind"], item["name"]
+            seed = f"{kind}:{name}:{visitor.user}".encode()
+            bucket = int.from_bytes(hashlib.sha256(seed).digest()[:4], "big") % 100
+            active = bucket < item["percent"]
+            if kind == "Survey":
+                if active:
+                    result[kind][name] = item["value"]
+            else:
+                result[kind][name] = active if kind == "Flag" else ("B" if active else "A")
+    return result
+
+
+class Query(BaseModel):
+    sql: str = Field(max_length=500)
+
+
+@app.post("/query")
+def query(body: Query):
+    # Generate SQL exclusively from allowlisted tokens. No raw input is executed.
+    text = " ".join(body.sql.lower().split()).removesuffix(";")
+    match = re.fullmatch(
+        r"select (name|visitor), count\(\*\) from yb_events group by \1"
+        r"(?: order by count\(\*\) desc)?(?: limit ([0-9]{1,3}))?", text)
+    if match:
+        column = {"name": "name", "visitor": "visitor"}[match[1]]
+        limit = min(int(match[2] or 100), 500)
+        order = "count(*) DESC, " if "order by" in text else ""
+        sql = f"SELECT {column}, count(*) AS total FROM yb_events GROUP BY {column} ORDER BY {order}{column} LIMIT %s"
+    else:
+        match = re.fullmatch(r"select \* from yb_events(?: limit ([0-9]{1,3}))?", text)
+        if not match:
+            raise HTTPException(400, "Use one of the supported SELECT templates")
+        limit = min(int(match[1] or 100), 500)
+        sql = "SELECT * FROM yb_events ORDER BY occurred_ms DESC,id DESC LIMIT %s"
+    with connect() as db:
+        db.execute("SET TRANSACTION READ ONLY")
+        db.execute("SET LOCAL statement_timeout='3s'")
+        return db.execute(sql, (limit,)).fetchall()
