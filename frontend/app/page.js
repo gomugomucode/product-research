@@ -123,6 +123,7 @@ export default function Dashboard() {
   return <div className="workspace">
     <aside>
       <div className="brand"><span>Y</span> Yarsha Byte</div>
+      <a className="jump" href="/intelligence">Business intelligence ↗</a>
       <input id="jump" placeholder="Search tools   Ctrl K" aria-label="Search tools" value={find}
         onChange={e=>setFind(e.target.value)} onKeyDown={e=>{
           if(e.key==='Enter' && links.length) go(links[0])

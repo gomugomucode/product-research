@@ -13,7 +13,7 @@ from typing import Annotated
 
 import psycopg
 from psycopg.rows import dict_row
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 load_dotenv(Path(__file__).with_name(".env"))
@@ -54,17 +54,18 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(lifespan=lifespan, dependencies=[Depends(authorize)])
+app = FastAPI(lifespan=lifespan)
+legacy = APIRouter(dependencies=[Depends(authorize)])
 
 
-@app.get("/events")
+@legacy.get("/events")
 def events():
     with connect() as db:
         return db.execute('''SELECT visitor AS "user", name AS event, occurred_ms AS time
                              FROM yb_events ORDER BY occurred_ms DESC, id DESC LIMIT 100000''').fetchall()[::-1]
 
 
-@app.post("/events", status_code=201)
+@legacy.post("/events", status_code=201)
 def ingest(batch: Annotated[list[Event], Field(min_length=1, max_length=100000)]):
     with connect() as db, db.cursor() as cursor:
         with cursor.copy("COPY yb_events (visitor, name, occurred_ms) FROM STDIN") as stream:
@@ -86,7 +87,7 @@ class Tool(BaseModel):
     enabled: bool
 
 
-@app.get("/tools")
+@legacy.get("/tools")
 def tools():
     with connect() as db:
         return {
@@ -95,7 +96,7 @@ def tools():
         }
 
 
-@app.post("/tools")
+@legacy.post("/tools")
 def configure(tool: Tool):
     with connect() as db:
         db.execute("""INSERT INTO yb_tools(kind,name,value,percent,enabled)
@@ -105,7 +106,7 @@ def configure(tool: Tool):
     return tool
 
 
-@app.post("/seen/{item_id}")
+@legacy.post("/seen/{item_id}")
 def seen(item_id: int):
     with connect() as db:
         db.execute("UPDATE yb_alerts SET seen=true WHERE id=%s", (item_id,))
@@ -116,7 +117,7 @@ class Visitor(BaseModel):
     user: Label
 
 
-@app.post("/evaluate")
+@legacy.post("/evaluate")
 def evaluate(visitor: Visitor):
     result = {"Flag": {}, "Experiment": {}, "Survey": {}}
     with connect() as db:
@@ -137,7 +138,7 @@ class Query(BaseModel):
     sql: str = Field(max_length=500)
 
 
-@app.post("/query")
+@legacy.post("/query")
 def query(body: Query):
     # Generate SQL exclusively from allowlisted tokens. No raw input is executed.
     text = " ".join(body.sql.lower().split()).removesuffix(";")
@@ -159,3 +160,7 @@ def query(body: Query):
         db.execute("SET TRANSACTION READ ONLY")
         db.execute("SET LOCAL statement_timeout='3s'")
         return db.execute(sql, (limit,)).fetchall()
+
+from intelligence import router
+app.include_router(legacy)
+app.include_router(router, prefix="/bi")

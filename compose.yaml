@@ -1,0 +1,28 @@
+x-backend: &backend
+  build: ./backend
+  env_file: backend/.env
+  environment:
+    REDIS_URL: redis://redis:6379/0
+  volumes:
+    - ./private:/run/private:ro
+services:
+  api:
+    <<: *backend
+  web:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on: [api]
+  redis:
+    image: redis:7-alpine
+  worker:
+    <<: *backend
+    command: celery -A jobs:app worker --concurrency=2
+    depends_on: [redis,api]
+  beat:
+    <<: *backend
+    command: celery -A jobs:app beat --schedule=/tmp/schedule
+    depends_on: [redis,api]

@@ -1,4 +1,35 @@
-# Yarsha Byte Analytics
+# YarshaByte Intelligence
+
+The new business workspace lives at **/intelligence**. The original event dashboard stays at **/**. Its operator key has global access. Never issue this key to a client. Google members can access only business data in their assigned organizations. Legacy raw events and project-level business data are separate.
+
+## Run the stack
+
+1. Copy backend/.env.example to backend/.env. Configure DATABASE_URL from the intended Neon branch with TLS enabled, plus a random ANALYTICS_KEY of at least 32 characters. For tests use an isolated database. Do not commit credentials.
+2. Run `docker compose up --build` at the repository root. Open http://localhost:3000/intelligence and sign in with the admin key. The UI binds to loopback. The Python API, Redis broker, Celery worker and scheduler stay on the internal network.
+3. Create a project with lower-case organization and project slugs, for example yarshabyte/website and currency NPR. Each project uses a single currency. Import a CSV under Integrations. Choose dates covering those rows.
+
+```csv
+day,metric,amount
+2026-01-01,revenue,14000
+2026-01-01,expenses,8000
+2026-01-01,investment,20000
+```
+
+Expect profit 6000 and ROI 30%. Values are daily totals. Recording a second value for the same source, day and metric replaces the previous value. Duplicate rows within one file fail validation. Use actual investment rather than repeating an opening balance. No currency conversion is applied. The revenue estimate projects one day past the last observation using ordinary least squares over at least seven contiguous observations. It is a trend estimate. Missing source data can distort totals.
+
+## Optional integrations
+
+- Google sign-in uses Google Identity Services. Add the web origin to your OAuth client. Set GOOGLE_CLIENT_ID in backend/.env and NEXT_PUBLIC_GOOGLE_CLIENT_ID in the root .env before building. BI_MEMBERS maps verified Google subject IDs to approved organizations, for example `{"subject-id":["yarshabyte"]}`. Members can edit all projects in those organizations. Only the administrator creates projects. Tokens stay in memory. Sign in again on expiry.
+- BI_SOURCES in backend/.env is a JSON map, for example `{"yarshabyte/website":{"github":"gomugomucode/product-research","ga4":"12345678","search":"sc-domain:example.com"}}`. Replace examples with authorized properties. Remove unused entries. Set GH_READ_TOKEN only if needed, with read access limited to selected repositories. GitHub counts default-branch commits by UTC day, not developer productivity.
+- Enable Analytics Data and Search Console APIs. Grant your service account read access to the intended properties. Put its credentials outside the build contexts in private/google.json. For non-Docker execution set GOOGLE_APPLICATION_CREDENTIALS to its local path. GA4 and Search Console dates follow provider reporting calendars. Empty responses do not erase existing rows.
+- Run one Celery beat instance. At 06:00 UTC the worker refreshes four recently completed days and saves a rolling 30-day snapshot per project. Use manual sync to backfill older days. Missing credentials or provider quotas can leave gaps. Client report supports print/PDF and saved snapshots. Check coverage before sharing. No automatic external delivery.
+- Projects tracks tasks, milestones, owners and deadlines. Competitors records public evidence supplied by an operator. Source URLs are links, never fetched by the backend. Prices and feature observations are user-entered. No competitor traffic inference or scraping.
+
+## Deployment and validation
+
+Compose is a local deployment recipe. Before public exposure configure a TLS reverse proxy, login protection, backups, secret management and rate limits. The workflow in .github/workflows/check.yml runs the Python suite on isolated Postgres plus frontend tests and build. Never enable ISOLATED_TEST_DB on a shared branch. Redis and external service credentials are unnecessary for these tests.
+
+## Event dashboard
 
 Next.js App Router dashboard and Python FastAPI service backed by Neon PostgreSQL. The original index.html and DASHBOARD.md remain as an offline prototype.
 
