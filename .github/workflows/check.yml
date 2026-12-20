@@ -7,6 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
       postgres:
         image: postgres:17
         env:
@@ -39,3 +43,17 @@ jobs:
           npm install
           npm test
           npm run build
+      - name: Test Next.js proxy, API, worker and scheduler
+        env:
+          DATABASE_URL: postgresql://postgres:isolated_ci@localhost:5432/postgres
+          ANALYTICS_KEY: isolated-ci-key-for-localhost-only-001
+          REDIS_URL: redis://127.0.0.1:6379/0
+          FRONTEND_URL: http://127.0.0.1:3000
+        run: |
+          (cd frontend && npm start) &
+          cd backend
+          python launch.py &
+          SERVICE_ROLE=worker python launch.py &
+          SERVICE_ROLE=beat python launch.py &
+          curl --retry 15 --retry-delay 2 --retry-all-errors -fsS http://127.0.0.1:3000/api/health/ready
+          python smoke.py

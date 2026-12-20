@@ -39,3 +39,11 @@ def test_workspace_tools():
         query = "SELECT name, count(*) FROM yb_events GROUP BY name LIMIT 50"
         assert client.post("/query", json={"sql":query}).json()[0]["name"] == "Visit"
         assert client.post("/query", json={"sql":"SELECT * FROM yb_tools"}).status_code == 400
+
+
+def test_health():
+    with TestClient(app) as client:
+        assert client.get("/health/live").json() == {"status":"live"}
+        assert client.get("/health/ready").json() == {"status":"ready"}
+        assert client.get("/health/workers").status_code == 401
+        assert "no-store" in client.get("/events").headers["cache-control"]

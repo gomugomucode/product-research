@@ -49,12 +49,38 @@ def authorize(authorization: str = Header(default="")):
 async def lifespan(app):
     if len(os.getenv("ANALYTICS_KEY", "")) < 32:
         raise RuntimeError("Configure ANALYTICS_KEY with at least 32 characters")
-    with connect() as db:
-        db.execute(Path(__file__).with_name("schema.sql").read_text())
+    if os.getenv("AUTO_MIGRATE", "yes") == "yes":
+        with connect() as db:
+            db.execute(Path(__file__).with_name("schema.sql").read_text())
     yield
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.middleware("http")
+async def no_cache(request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@app.get("/health/live")
+def live():
+    return {"status":"live"}
+
+
+@app.get("/health/ready")
+def ready():
+    try:
+        with connect() as conn:
+            for table in ("yb_events","yb_tools","yb_alerts","bi_projects","bi_daily","bi_records"):
+                conn.execute("SELECT 1 FROM public." + table + " LIMIT 0")
+    except (psycopg.Error, KeyError):
+        raise HTTPException(503,"Database unavailable") from None
+    return {"status":"ready"}
+
+
 legacy = APIRouter(dependencies=[Depends(authorize)])
 
 
@@ -164,3 +190,15 @@ def query(body: Query):
 from intelligence import router
 app.include_router(legacy)
 app.include_router(router, prefix="/bi")
+
+
+@app.get("/health/workers", dependencies=[Depends(authorize)])
+def workers():
+    from redis import Redis, RedisError
+    try:
+        with Redis.from_url(os.environ["REDIS_URL"], socket_timeout=4, socket_connect_timeout=4) as redis:
+            if redis.get("yb:beat:processed") == b"1":
+                return {"status":"ready"}
+    except (KeyError, RedisError):
+        pass
+    raise HTTPException(503,"No recent scheduled heartbeat")

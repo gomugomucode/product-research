@@ -6,7 +6,19 @@ from connectors import configured
 from intelligence import db, report, save_record, sync_one
 
 app = Celery("jobs",broker=os.environ["REDIS_URL"])
-app.conf.beat_schedule = {"daily":{"task":"jobs.daily","schedule":crontab(hour=6,minute=0)}}
+app.conf.update(task_ignore_result=True, broker_connection_retry_on_startup=True,
+                task_serializer="json",accept_content=["json"],timezone="UTC",
+                worker_prefetch_multiplier=1)
+app.conf.beat_schedule = {
+    "heartbeat":{"task":"jobs.heartbeat","schedule":60.0,"options":{"expires":90}},
+    "daily":{"task":"jobs.daily","schedule":crontab(hour=6,minute=0)}}
+
+
+@app.task
+def heartbeat():
+    from redis import Redis
+    with Redis.from_url(os.environ["REDIS_URL"],socket_timeout=5) as redis:
+        redis.set("yb:beat:processed","1",ex=180)
 
 
 @app.task
