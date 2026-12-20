@@ -43,3 +43,9 @@ GET /events returns the newest 100,000 rows in chronological order. POST /events
 Reports use the loaded rows only, including today and the preceding 6 or 29 UTC days. Funnel steps count distinct visitors in order. Search only filters the recent event table.
 
 Single workspace for trusted operators. Anyone with the key can read and append all events. Keep it out of public tracking scripts. Use pseudonymous visitor IDs. Add per-user authorization, request limits and retention controls before a public rollout.
+
+## Manual analytics tools
+
+No AI service, model, or API key for an AI provider is required. Ctrl+K or Cmd+K filters navigation by tool name. Overview has an ordered funnel and date range. Saved reports retain names, step labels and date ranges in this browser only. People opens an exact visitor timeline in Activity. Product analytics ranks events by count.
+
+Web analytics counts events named `Page: /pricing` and similar paths. Error tracking counts events named `Error: Request timeout` and similar labels. These are explicit event conventions. Instrument the source application or import JSON. Do not include personal details or credentials in labels.

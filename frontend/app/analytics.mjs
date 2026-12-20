@@ -22,8 +22,30 @@ export function demo(){
  for(let d=0;d<30;d++)for(let i=0;i<55-d+Math.round(12*Math.sin(d*2));i++){
    const time=now-d*86400000-3600000-i*60000,user='visitor-'+d+'-'+i
    rows.push({user,time,event:'Visit'})
+   rows.push({user,time:time+10000,event:i%2?'Page: /pricing':'Page: /docs'})
+   if(i%13===0)rows.push({user,time:time+20000,event:'Error: Request timeout'})
    if(i%3)rows.push({user,time:time+300000,event:'Sign up'})
    if(i%3&&i%4===1)rows.push({user,time:time+900000,event:'Purchase'})
  }
  return rows
+}
+export function breakdown(rows, view) {
+  const groups = new Map()
+  for (const row of rows) {
+    let label = row.event
+    if (view === 'People') label = row.user
+    if (view === 'Error tracking' || view === 'Web analytics') {
+      const prefix = view === 'Error tracking' ? 'Error:' : 'Page:'
+      if (!label.startsWith(prefix)) continue
+      label = label.slice(prefix.length).trim()
+      if (!label) continue
+    }
+    if (!groups.has(label)) groups.set(label, { label, count: 0, visitors: new Set(), last: 0 })
+    const group = groups.get(label)
+    group.count++
+    group.visitors.add(row.user)
+    group.last = Math.max(group.last, row.time)
+  }
+  return Array.from(groups.values(), g => ({...g, visitors:g.visitors.size}))
+    .sort((a,b) => b.count-a.count || a.label.localeCompare(b.label))
 }

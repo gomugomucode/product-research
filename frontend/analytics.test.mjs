@@ -11,3 +11,12 @@ test('ordered unique steps and UTC boundary',()=>{
  assert.equal(result.events.length,4)
 })
 test('reject blank IDs',()=>assert.throws(()=>validate([{user:' ',event:'A',time:Date.now()}])))
+
+import {breakdown} from './app/analytics.mjs'
+test('page and error counts distinguish visitors from events',()=>{
+  const rows = ['Page: /', 'Error: Timeout', 'Error: Timeout', 'Page: /', 'Error: ']
+    .map((event,i)=>({event,user:i<3?'a':'b',time:i}))
+  assert.deepEqual(breakdown(rows,'Error tracking'),[{label:'Timeout',count:2,visitors:1,last:2}])
+  assert.deepEqual(breakdown(rows,'Web analytics'),[{label:'/',count:2,visitors:2,last:3}])
+  assert.equal(breakdown(rows,'People')[0].count,3)
+})

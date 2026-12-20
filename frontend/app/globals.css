@@ -29,3 +29,28 @@ code{overflow-wrap:anywhere}
 button:disabled{opacity:.5;cursor:wait}
 header form{margin:0}
 #steps select{min-width:0}
+
+.workspace{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+aside{background:#ebeef4;border-right:1px solid #dce0e8;padding:24px 14px}
+.brand{display:flex;gap:10px;align-items:center;font-weight:750;font-size:19px;letter-spacing:-.6px;margin-bottom:24px}
+.brand span{background:#5141cc;color:white;padding:5px 10px;border-radius:10px}
+#jump{width:100%;font-size:14px}
+nav{display:grid;gap:5px;margin-top:18px}
+nav button{display:flex;align-items:center;gap:10px;background:transparent;border:none;text-align:left;white-space:nowrap}
+nav span{width:20px;color:#5646ce;font-size:18px;text-align:center}
+button:hover{background:#e4e2fb;color:#36268d}
+nav button[aria-current]{background:white;box-shadow:0 2px 5px #1a255012;font-weight:600}
+.report{border-top:1px solid #e2e6ee;padding:14px 0}
+.report div{flex:1;min-width:150px}
+section,.canvas,td button{overflow-wrap:anywhere;min-width:0}
+@media(max-width:840px){
+.workspace{display:block}
+aside{padding:14px}
+.brand{display:inline-flex;margin:0 14px 0 0}
+#jump{width:160px}
+nav{display:flex;overflow:auto;margin-top:10px}
+main,header{padding:14px}
+section{padding:14px}
+h1{font-size:24px}
+table{font-size:13px}
+}
