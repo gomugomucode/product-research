@@ -54,7 +54,7 @@ export default function Intelligence(){
   }
   if(session) return <Workspace path={path} website={website} session={session} logout={logout}/>
   const signin=<>
-    <small>{session.username} · {session.org} · {session.role}</small>
+    <small>Private workspace · Invitation required</small>
     <section className="mx-auto max-w-xl">
       <b>PRODUCT INTELLIGENCE</b><h1>{path==='/'?'Open your workspace':website?'Website Analytics & Market Trends':'Business intelligence'}</h1>
       <p>Sign in to save feedback, compare competitors and plan your roadmap.</p>
@@ -100,7 +100,7 @@ function Workspace({session,logout,website,path}){
     }catch(err){say(err.message)}finally{wait(false)}
   }
   return <main className="bi">
-    <div className="row screen"><b>◈ Product Intelligence</b><a href="/events">Event analytics ↗</a><button onClick={logout}>Sign out</button></div>
+    <div className="row screen"><b>◈ Product Intelligence</b><small>{session.username} · {session.org} · {session.role}</small><button onClick={logout}>Sign out</button></div>
     {session.admin && <Team token={session.token} projects={projects} api={api}/>}
     <nav className="screen">{[['/','Product research'],['/intelligence','Business KPIs'],['/intelligence/analytics','Website & market trends']].filter(([url])=>session.admin||url!=='/intelligence').map(([url,label])=><button key={url} aria-current={path===url?'page':undefined} onClick={()=>history.pushState(null,'',url)}>{label}</button>)}</nav>
     <div className="row"><b>{project || 'New workspace'}</b>

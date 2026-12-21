@@ -75,3 +75,28 @@ def test_same_slug_different_companies():
         assert c.post(roots[1]+"survey",json={"question":"why","active":True}).status_code==403
         assert c.post(roots[1]+"sync/ga4?day=2026-01-01").status_code==403
         assert c.post("/bi/account/invite",json=dict(username="other",role="viewer")).status_code==403
+
+
+def test_expiry_and_reset():
+    from accounts import db
+    with TestClient(app) as c:
+        provision(c,"expiry")
+        owner=c.headers["authorization"]
+        invite=c.post("/bi/account/invite",json=dict(username="user",role="viewer")).json()["invitation"]
+        with db() as conn:
+            conn.execute("UPDATE pi_invites SET expires=now()-interval '1 minute' WHERE account_id IN (SELECT id FROM pi_accounts WHERE org='expiry')")
+        assert c.post("/bi/account/activate",json=dict(invitation=invite,password=secrets.token_urlsafe(24))).status_code==400
+        member=next(m for m in c.get("/bi/account/members").json() if m["username"]=="user")
+        assert member["state"]=="Expired"
+        path=f"/bi/account/members/{member['id']}/reset"
+        replacement=c.post(path).json()["invitation"]
+        activate(c,replacement,secrets.token_urlsafe(24))
+        token=c.headers["authorization"]
+        c.headers["authorization"]=owner
+        c.post(path)
+        c.headers["authorization"]=token
+        assert c.get("/bi/projects").status_code==401
+        with db() as conn:
+            conn.execute("UPDATE pi_sessions SET expires=now()-interval '1 minute' WHERE account_id IN (SELECT id FROM pi_accounts WHERE org='expiry')")
+        c.headers["authorization"]=owner
+        assert c.get("/bi/projects").status_code==401

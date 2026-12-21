@@ -213,7 +213,7 @@ function Performance({items,journey,save,print}){
         <input type="file" accept=".json" required name="upload"/>
         <input required name="steps" placeholder="Steps" defaultValue="Visit,Sign up,Purchase"/>
         <button>Analyze funnel</button>
-      </form><a href="/events" target="_blank" rel="noreferrer">Open event explorer, replay and heatmaps ↗</a>
+      </form>
     </section>}
     {j&&<section><h2>Journey · {new Date(j.start).toISOString().slice(0,10)} – {new Date(j.end).toISOString().slice(0,10)}</h2>
       <p>{j.visitors} visitors · {j.sessions} sessions · {j.events} events · {pct(j.counts.at(-1),j.counts[0])} completed funnel</p>
