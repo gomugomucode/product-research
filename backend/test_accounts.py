@@ -100,3 +100,15 @@ def test_expiry_and_reset():
             conn.execute("UPDATE pi_sessions SET expires=now()-interval '1 minute' WHERE account_id IN (SELECT id FROM pi_accounts WHERE org='expiry')")
         c.headers["authorization"]=owner
         assert c.get("/bi/projects").status_code==401
+
+
+
+def test_activation_minimum():
+    with TestClient(app) as c:
+        invitation = bootstrap("boundary", "owner")
+        password = secrets.token_hex(4)
+        response = c.post("/bi/account/activate", json=dict(
+            invitation=invitation, password=password[:7]))
+        assert response.status_code == 422
+        activate(c, invitation, password)
+        assert c.get("/bi/projects").status_code == 200

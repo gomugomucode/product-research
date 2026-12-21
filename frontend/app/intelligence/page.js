@@ -59,11 +59,11 @@ export default function Intelligence(){
       <b>PRODUCT INTELLIGENCE</b><h1>{path==='/'?'Open your workspace':website?'Website Analytics & Market Trends':'Business intelligence'}</h1>
       <p>Sign in to save feedback, compare competitors and plan your roadmap.</p>
       <form onSubmit={login}>
-        {activate?<p>Set a private passphrase of at least 15 characters. Your invitation works once.</p>:<>
+        {activate?<p>Set a private passphrase of at least 8 characters. Your invitation works once.</p>:<>
           <label>Workspace ID<input required name="org" maxLength={48} autoCapitalize="none"/></label>
           <label>Username<input required name="username" maxLength={48} autoComplete="username" autoCapitalize="none"/></label>
         </>}
-        <label>{activate?'New passphrase':'Passphrase'}<input required type="password" name="password" autoComplete={activate?'new-password':'current-password'} minLength={activate?15:1} maxLength={256}/></label>
+        <label>{activate?'New passphrase':'Passphrase'}<input required type="password" name="password" autoComplete={activate?'new-password':'current-password'} minLength={activate?8:1} maxLength={256}/></label>
         <button className="primary" disabled={busy}>{activate?'Activate account':'Sign in'}</button>
       </form>
       {activate?<button onClick={()=>mode(false)}>Back to sign-in</button>:<small>New here? Ask your workspace owner for a private invitation link.</small>}

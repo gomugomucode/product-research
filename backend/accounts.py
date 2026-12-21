@@ -57,7 +57,7 @@ class Login(BaseModel):
 
 class Activation(BaseModel):
     invitation: SecretStr = Field(min_length=40,max_length=60)
-    password: SecretStr = Field(min_length=15,max_length=256)
+    password: SecretStr = Field(min_length=8,max_length=256)
 
 
 class Invite(BaseModel):
