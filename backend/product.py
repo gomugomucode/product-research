@@ -186,7 +186,11 @@ def publish(body:Survey,pair=Depends(scope),user=Depends(access)):
     return {"saved":1}
 
 
-class Reply(BaseModel):
+class SurveyKey(BaseModel):
+    token: str = Field(min_length=43,max_length=43)
+
+
+class Reply(SurveyKey):
     rating: int=Field(ge=1,le=5)
     text: Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=1200)]
 
@@ -201,14 +205,16 @@ def find_survey(conn,token):
     return row
 
 
-@router.get("/response/{token}")
-def question(token:str):
+@router.post("/response/question")
+def question(body:SurveyKey):
+    token=body.token
     with db() as conn:
         return {"question":find_survey(conn,token)["details"]["question"]}
 
 
-@router.post("/response/{token}")
-def reply(token:str,body:Reply):
+@router.post("/response/submit")
+def reply(body:Reply):
+    token=body.token
     with db() as conn:
         r=find_survey(conn,token)
         pair=(r["org"],r["project"])

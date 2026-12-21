@@ -4,9 +4,12 @@ export default function Survey(){
   const [question,set]=useState('')
   const [state,say]=useState('Loading…')
   const [pending,wait]=useState(false)
-  const endpoint=()=>'/api/bi/response/'+encodeURIComponent(location.hash.slice(1))
+  const send=(action,data={})=>fetch('/api/bi/response/'+action,{
+    method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({...data,token:location.hash.slice(1)})
+  })
   useEffect(()=>{
-    fetch(endpoint(),{cache:'no-store'}).then(async r=>{
+    send('question').then(async r=>{
       if(!r.ok)throw Error()
       set((await r.json()).question);say('')
     }).catch(()=>say('This survey link is unavailable.'))
@@ -17,7 +20,7 @@ export default function Survey(){
       e.preventDefault();wait(true)
       const data=Object.fromEntries(new FormData(e.currentTarget))
       try{
-        const r=await fetch(endpoint(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+        const r=await send('submit',data)
         if(!r.ok)throw Error()
         set('');say('Thank you. Your response has been recorded.')
       }catch{say('Could not submit. Check the link or try later.')}finally{wait(false)}

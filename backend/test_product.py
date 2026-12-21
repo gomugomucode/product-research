@@ -31,13 +31,15 @@ def test_research():
         assert c.post(root+"item",json=dict(kind="initiative",title="Fix latency",effort=2)).status_code==200
         assert c.post(root+"survey",json=dict(question="What changed?",active=True)).status_code==200
         rows=c.get(root+"product").json()["records"]
-        link="/bi/response/"+next(r["details"]["token"] for r in rows if r["kind"]=="survey-link")
+        token=next(r["details"]["token"] for r in rows if r["kind"]=="survey-link")
+        invalid=c.post("/bi/response/question",json=dict(token=token+"x"))
+        assert invalid.status_code==422 and token not in invalid.text
         admin=c.headers.pop("authorization")
-        assert c.get(link).json()=={"question":"What changed?"}
-        assert c.post(link,json=dict(text="Good",rating=5)).status_code==200
+        assert c.post("/bi/response/question",json=dict(token=token)).json()=={"question":"What changed?"}
+        assert c.post("/bi/response/submit",json=dict(token=token,text="Good",rating=5)).status_code==200
         c.headers["authorization"]=admin
         assert c.post(root+"survey",json=dict(question="Closed",active=False)).status_code==200
-        assert c.get(link).status_code==404
+        assert c.post("/bi/response/question",json=dict(token=token)).status_code==404
         rows=c.get(root+"product").json()["records"]
         assert len([r for r in rows if r["kind"]=="feedback"])==2
         app.dependency_overrides[access]=lambda: {"admin":False,"org":"other","role":"viewer","project":None}

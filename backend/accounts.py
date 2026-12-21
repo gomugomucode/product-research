@@ -102,6 +102,9 @@ def login(body:Login):
 @router.post("/activate")
 def activate(body:Activation):
     with db() as conn:
+        # Match the account-first lock order used by reset and disable.
+        conn.execute("""SELECT a.id FROM pi_accounts a JOIN pi_invites i ON i.account_id=a.id
+            WHERE i.fingerprint=%s FOR UPDATE OF a""",(digest(body.invitation.get_secret_value()),))
         invite=conn.execute("""DELETE FROM pi_invites WHERE fingerprint=%s AND expires>now()
             RETURNING account_id""",(digest(body.invitation.get_secret_value()),)).fetchone()
         if not invite:

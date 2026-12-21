@@ -67,6 +67,8 @@ from fastapi.responses import JSONResponse
 async def validation_error(request, exc):
     if request.url.path.startswith("/bi/account/"):
         return JSONResponse({"detail":"Check workspace, username and passphrase requirements."},status_code=422)
+    if request.url.path.startswith("/bi/response/"):
+        return JSONResponse({"detail":"Invalid survey request."},status_code=422)
     return await request_validation_exception_handler(request,exc)
 
 
