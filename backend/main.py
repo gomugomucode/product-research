@@ -52,10 +52,22 @@ async def lifespan(app):
     if os.getenv("AUTO_MIGRATE", "yes") == "yes":
         with connect() as db:
             db.execute(Path(__file__).with_name("schema.sql").read_text())
+            db.execute(Path(__file__).with_name("accounts.sql").read_text())
     yield
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.responses import JSONResponse
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    if request.url.path.startswith("/bi/account/"):
+        return JSONResponse({"detail":"Check workspace, username and passphrase requirements."},status_code=422)
+    return await request_validation_exception_handler(request,exc)
 
 
 @app.middleware("http")
@@ -74,7 +86,7 @@ def live():
 def ready():
     try:
         with connect() as conn:
-            for table in ("yb_events","yb_tools","yb_alerts","bi_projects","bi_daily","bi_records"):
+            for table in ("yb_events","yb_tools","yb_alerts","bi_projects","bi_daily","bi_records","pi_accounts","pi_sessions","pi_invites","pi_login_limits"):
                 conn.execute("SELECT 1 FROM public." + table + " LIMIT 0")
     except (psycopg.Error, KeyError):
         raise HTTPException(503,"Database unavailable") from None
@@ -208,3 +220,6 @@ app.include_router(web_router, prefix="/bi")
 
 from product import router as product_router
 app.include_router(product_router, prefix="/bi")
+
+from accounts import router as accounts_router
+app.include_router(accounts_router,prefix="/bi/account")

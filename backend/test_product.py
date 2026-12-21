@@ -19,7 +19,8 @@ def test_research():
     root="/bi/pilot/mobile/"
     with TestClient(app) as c:
         assert c.get(root+"product").status_code==401
-        c.headers["authorization"]="Bearer "+os.environ["ANALYTICS_KEY"]
+        from test_accounts import provision
+        provision(c,"pilot")
         assert c.post("/bi/projects",json=dict(org="pilot",slug="mobile",currency="USD")).status_code==200
         data={"text":"text,source,rating,day\nSlow,Review,1,2025-10-20"}
         assert c.post(root+"feedback-csv",json=data).json()["saved"]==1
@@ -39,7 +40,7 @@ def test_research():
         assert c.get(link).status_code==404
         rows=c.get(root+"product").json()["records"]
         assert len([r for r in rows if r["kind"]=="feedback"])==2
-        app.dependency_overrides[access]=lambda: {"admin":False,"orgs":["other"]}
+        app.dependency_overrides[access]=lambda: {"admin":False,"org":"other","role":"viewer","project":None}
         try:
             assert c.get(root+"product").status_code==403
         finally:

@@ -9,3 +9,4 @@ pandas>=2.2,<4
 numpy>=2,<3
 scipy>=1.14,<2
 celery[redis]>=5.4,<6
+argon2-cffi>=23.1,<26

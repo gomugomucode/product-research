@@ -1,6 +1,29 @@
+# Development release · individual workspace accounts
+
+This branch is for isolated review. Production still uses the previous authentication system. Do not point a preview at the live API or use production keys for testing.
+
+## Onboarding
+
+1. Use a new disposable PostgreSQL database. With AUTO_MIGRATE=yes the API initializes schema.sql and accounts.sql on startup. With migrations disabled, apply both files on the development database before launching. Set ANALYTICS_KEY to a fresh random secret of at least 32 characters only for the operator event service. Do not share it with members.
+2. In the backend environment run `python bootstrap.py demo owner` or `docker compose exec api python bootstrap.py demo owner`. Use a trusted terminal. The command provisions the first owner for this workspace and prints a one-time token. Never run it in a public CI log. Confirm ownership before provisioning any existing workspace ID.
+3. In a private browser, open the frontend with `/#invite=TOKEN` appended to its origin. Use a new passphrase of at least 15 characters. After activation, sign in with workspace ID, username and passphrase. Tokens are held in memory. Refreshing requires a new login. Signing in again revokes the previous session. Sessions expire after eight hours.
+4. From Manage workspace members choose a role and project scope, then send the one-time link privately to the intended recipient. Invitations expire in 24 hours. The recipient must know the workspace ID and assigned username for future logins. The link proves possession only. There is no email verification. A reset or disable revokes existing sessions and previous invitations. The current release has no self-service owner recovery.
+
+| Capability | Owner | Editor | Viewer |
+|---|---|---|---|
+| Read product and web reports | Workspace | Assigned scope | Assigned scope |
+| Change research, feedback, roadmaps and product KPIs | Yes | Assigned scope | No |
+| Manage users, surveys, projects, accounting CSV, financial reports and manual sync | Yes | No | No |
+
+Product KPI entries and notes are shared within their scope. Keep restricted financial data in the owner-only business module. The /events application remains a separate legacy single-dataset tool. Do not use it to ingest multiple companies' private events. Individual sessions cannot authorize its endpoints. Public survey links accept feedback only.
+
+## Before rollout
+
+Review account provisioning, owner recovery, access logs, rate limits and database roles independently. Google service accounts for provider reporting are unchanged. Legacy Google sign-in and the shared operator key no longer authorize /bi. Provision a verified owner for every workspace before switching. Restarting the old code would restore its old access model. Test only on disposable databases with ISOLATED_TEST_DB=yes.
+
 # Product Intelligence
 
-Open / for the PM and CPO research workspace. Quick analysis processes pasted comments in this tab only. Sign in to persist work in Neon. Admins create one project per product using a name or URL. The workspace ID is an organization slug. Use a distinct workspace for data that must not be shared across teams. Existing organization members can view and edit research in all projects in their organization.
+Open / for the PM and CPO research workspace. Quick analysis processes pasted comments in this tab only. Sign in to persist work in Neon. Workspace owners create products. Access is limited by membership and optional project scope.
 
 1. Edit the product brief, pricing, audience, features and SWOT. Discover searches GitHub issues by repository, Hacker News comments by keyword and US App Store listings by name. These are on-demand public previews. Save relevant evidence individually. Submitted URLs are evidence links, not crawler targets.
 2. Feedback accepts manual entries, authorized CSV exports and anonymous survey responses. CSV columns are text,source,url,rating,day,theme,sentiment. Only text is mandatory. Dates use YYYY-MM-DD, ratings 1–5 and labels Auto, Positive, Neutral or Negative. Up to 500 entries per batch. Exact normalized repeats on the same day, source, URL and rating are collapsed. Avoid personal information. Share survey links only with intended recipients and close them when done. Anyone with the link can respond.
@@ -12,12 +35,12 @@ No AI models or external inference services are used. External APIs may have quo
 
 ## Business intelligence
 
-The new business workspace lives at **/intelligence**. The event dashboard is at **/events**. Its operator key has global access. Never issue this key to a client. Google members can access only business data in their assigned organizations. Legacy raw events and project-level business data are separate.
+The new business workspace lives at **/intelligence**. The event dashboard is at **/events**. The legacy event operator key cannot open business or research workspaces.
 
 ## Run the stack
 
 1. Copy backend/.env.example to backend/.env. Configure DATABASE_URL from the intended Neon branch with TLS enabled, plus a random ANALYTICS_KEY of at least 32 characters. For tests use an isolated database. Do not commit credentials.
-2. Run `docker compose up --build` at the repository root. Open http://localhost:3000/intelligence and sign in with the admin key. The UI binds to loopback. The Python API, Redis broker, Celery worker and scheduler stay on the internal network.
+2. Run `docker compose up --build` at the repository root. Open http://localhost:3000/intelligence and activate the account as described below. The UI binds to loopback. The Python API, Redis broker, Celery worker and scheduler stay on the internal network.
 3. Create a project with lower-case organization and project slugs, for example yarshabyte/website and currency NPR. Each project uses a single currency. Import a CSV under Integrations. Choose dates covering those rows.
 
 ```csv
@@ -31,7 +54,6 @@ Expect profit 6000 and ROI 30%. Values are daily totals. Recording a second valu
 
 ## Optional integrations
 
-- Google sign-in uses Google Identity Services. Add the web origin to your OAuth client. Set GOOGLE_CLIENT_ID in backend/.env and NEXT_PUBLIC_GOOGLE_CLIENT_ID in the root .env before building. BI_MEMBERS maps verified Google subject IDs to approved organizations, for example `{"subject-id":["yarshabyte"]}`. Members can edit all projects in those organizations. Only the administrator creates projects. Tokens stay in memory. Sign in again on expiry.
 - BI_SOURCES in backend/.env is a JSON map, for example `{"yarshabyte/website":{"github":"gomugomucode/product-research","ga4":"12345678","search":"sc-domain:example.com"}}`. Replace examples with authorized properties. Remove unused entries. Set GH_READ_TOKEN only if needed, with read access limited to selected repositories. GitHub counts default-branch commits by UTC day, not developer productivity.
 - Enable Analytics Data and Search Console APIs. Grant your service account read access to the intended properties. Put its credentials outside the build contexts in private/google.json. For non-Docker execution set GOOGLE_APPLICATION_CREDENTIALS to its local path. GA4 and Search Console dates follow provider reporting calendars. Empty responses do not erase existing rows.
 - Run one Celery beat instance. At 06:00 UTC the worker refreshes four recently completed days and saves a rolling 30-day snapshot per project. Use manual sync to backfill older days. Missing credentials or provider quotas can leave gaps. Client report supports print/PDF and saved snapshots. Check coverage before sharing. No automatic external delivery.
@@ -77,7 +99,7 @@ npm run build
 npm run start
 ```
 
-Open http://localhost:3000. Start in sandbox mode or enter ANALYTICS_KEY to load saved events. Connecting replaces sandbox data. Import appends rows and repeated imports create duplicates. Refresh fetches the latest data. Disconnect restores the demo. Set API_ORIGIN before building if FastAPI runs elsewhere. Use HTTPS outside localhost.
+Open http://localhost:3000/events. Start in sandbox mode or enter ANALYTICS_KEY to load saved events. Connecting replaces sandbox data. Import appends rows and repeated imports create duplicates. Refresh fetches the latest data. Disconnect restores the demo. Set API_ORIGIN before building if FastAPI runs elsewhere. Use HTTPS outside localhost.
 
 ## API
 

@@ -255,7 +255,7 @@ function Roadmap({items,decisions,rows,save,draft,edit,print}){
   </>
 }
 
-export default function Product({api,project,admin}){
+export default function Product({api,project,admin,viewer}){
   const [tab,open]=useState(0)
   const [data,set]=useState(null)
   const [busy,wait]=useState(false)
@@ -284,21 +284,22 @@ export default function Product({api,project,admin}){
   const rivals=[...list('rival'),...list('competitor')]
   const initiatives=list('initiative').sort((a,b)=>rice(b)-rice(a))
   const print=tab===6
-  const common={save,print}
+  const common={save,print:print||viewer}
   const groups=insights(rows).groups
   return <div className="pi">
     <div className="row"><h1>{profile.title}</h1><Link url={profile.url}/><button disabled={busy} onClick={()=>save()}>Refresh</button></div>
     <nav>{tabs.map((name,i)=><button key={i} aria-current={tab===i?'page':undefined} onClick={()=>{say('');open(i)}}>{name}</button>)}</nav>
     <p role="status" className="screen">{busy?'Working…':notice}</p>
     {data.truncated&&<p className="danger">Limited to the newest 5,000 records. Counts are partial.</p>}
-    {tab===0&&<section><div className="row">
+    {viewer&&<p>Read-only workspace access</p>}
+    {tab===0&&!viewer&&<section><div className="row">
       <h2>Product brief</h2><button className="primary" onClick={()=>open(1)}>Find public feedback ↗</button></div>
       <p>{profile.notes||'Record your target audience and features, then collect feedback and compare alternatives.'}</p>
       <details><summary>Edit profile and SWOT</summary><Profile item={profile} kind="profile" save={save}/></details>
     </section>}
     {print&&<div className="row"><p>Research report · {today()} · All loaded feedback</p><button onClick={()=>window.print()}>Print or save PDF</button></div>}
     {(tab===0||print)&&<>
-      <Signals rows={rows} filter={print?null:t=>{filter(t);search('');open(2)}}/>
+      <Signals rows={rows} filter={print||viewer?null:t=>{filter(t);search('');open(2)}}/>
       <section><h2>Evidence for review</h2>
         <p>{groups[0]?.pain?groups[0].label+' has the most negative mentions ('+groups[0].pain+').':'No negative theme identified.'} {initiatives.length?'Highest RICE score: '+initiatives[0].title+' ('+score(rice(initiatives[0]))+').':''}</p>
         <p>Sources · {[...new Set(rows.map(r=>r.source))].join(', ')||'None'}. Feedback is a selected sample. Counts represent entries, not unique customers.</p>
@@ -308,8 +309,10 @@ export default function Product({api,project,admin}){
         <button onClick={()=>history.pushState(null,'','/intelligence/analytics')}>Open market research</button>
       </section>
     </>}
-    {tab===1&&<Discover profile={profile} api={api} save={save}/>}
-    {tab===2&&<Inbox rows={rows} save={save} admin={admin} survey={list('survey-link')[0]} query={query} search={search} theme={theme} filter={filter}
+    {viewer&&tab===1&&<section>Discovery requires editor access.</section>}
+    {tab===1&&!viewer&&<Discover profile={profile} api={api} save={save}/>}
+    {viewer&&tab===2&&<section>{rows.map(r=><article key={r.id}><small>{r.source} · {r.day} · {r.sentiment}</small><p>{r.text}</p><Link url={r.url}/></article>)}</section>}
+    {tab===2&&!viewer&&<Inbox rows={rows} save={save} admin={admin} survey={list('survey-link')[0]} query={query} search={search} theme={theme} filter={filter}
        plan={row=>{edit({title:'Improve '+row.tags[0]+' · '+row.id.slice(0,6),evidence:row.id});open(5);window.scrollTo(0,0)}}/>}
     {(tab===3||print)&&<Comparison {...common} profile={profile} rivals={rivals}/>}
     {(tab===4||print)&&<Performance {...common} items={list('kpi')} journey={list('journey')[0]}/>}

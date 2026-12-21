@@ -4,50 +4,21 @@ import json
 import secrets
 from datetime import date
 from typing import Annotated, Literal
-from fastapi import APIRouter, Depends, Header, HTTPException
-from google.auth.transport.requests import Request
-from google.oauth2.id_token import verify_oauth2_token
+from fastapi import APIRouter, Depends, Request, HTTPException
+from accounts import access, db, Slug
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, HttpUrl, StringConstraints
 from connectors import configured, pull
 from insights import parse_csv, summarize
 
 router = APIRouter()
-Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9_-]{0,47}$")]
-
-
-def db():
-    from main import connect
-    return connect()
-
-
-def access(authorization: str = Header(default="")):
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(401,"Sign in")
-    token = authorization[7:]
-    key = os.getenv("ANALYTICS_KEY","")
-    if len(key)>=32 and secrets.compare_digest(token.encode(),key.encode()):
-        return {"admin":True, "orgs":[]}
-    audience = os.getenv("GOOGLE_CLIENT_ID")
-    if not audience:
-        raise HTTPException(401,"Invalid key")
-    try:
-        info = verify_oauth2_token(token,Request(),audience)
-        if not info.get("sub"):
-            raise ValueError()
-        orgs = json.loads(os.getenv("BI_MEMBERS","{}")).get(info["sub"],[])
-        if not isinstance(orgs,list) or not orgs:
-            raise HTTPException(403,"Account has no organization")
-        return {"admin":False,"orgs":orgs}
-    except (ValueError,KeyError):
-        raise HTTPException(401,"Sign in again")
-
-
 @router.get("/projects")
 def projects(user=Depends(access)):
     with db() as conn:
-        items = conn.execute("SELECT * FROM bi_projects ORDER BY org,slug").fetchall()
-    return {**user, "projects":[p for p in items if user["admin"] or p["org"] in user["orgs"]]}
+        items = conn.execute("""SELECT * FROM bi_projects WHERE org=%s AND
+            (%s::text IS NULL OR slug=%s) ORDER BY slug""",
+            (user["org"],user["project"],user["project"])).fetchall()
+    return {**user,"projects":items}
 
 
 class Project(BaseModel):
@@ -58,7 +29,7 @@ class Project(BaseModel):
 
 @router.post("/projects")
 def create(project: Project,user=Depends(access)):
-    if not user["admin"]:
+    if not user["admin"] or project.org != user["org"]:
         raise HTTPException(403,"Admin only")
     with db() as conn:
         row = conn.execute("INSERT INTO bi_projects VALUES (%s,%s,%s) ON CONFLICT DO NOTHING RETURNING slug",
@@ -68,9 +39,11 @@ def create(project: Project,user=Depends(access)):
     return project
 
 
-def scope(org:Slug,project:Slug,user=Depends(access)):
-    if not user["admin"] and org not in user["orgs"]:
-        raise HTTPException(403,"Organization denied")
+def scope(request:Request,org:Slug,project:Slug,user=Depends(access)):
+    if org != user["org"] or user["project"] not in (None,project):
+        raise HTTPException(403,"Workspace or project denied")
+    if request.method != "GET" and user["role"]=="viewer":
+        raise HTTPException(403,"Read-only membership")
     with db() as conn:
         if not conn.execute("SELECT 1 FROM bi_projects WHERE org=%s AND slug=%s",(org,project)).fetchone():
             raise HTTPException(404,"Unknown project")
@@ -90,7 +63,9 @@ class Import(BaseModel):
 
 
 @router.post("/{org}/{project}/import")
-def upload(body:Import,pair=Depends(scope)):
+def upload(body:Import,pair=Depends(scope),user=Depends(access)):
+    if not user["admin"]:
+        raise HTTPException(403,"Owner access required")
     try:
         values = parse_csv(body.text)
     except (TypeError,ValueError,csv.Error,OverflowError):
@@ -144,7 +119,9 @@ def sync_one(pair,source,day):
 
 
 @router.post("/{org}/{project}/sync/{source}")
-def sync(source:Literal["github","ga4","search"],day:date,pair=Depends(scope)):
+def sync(source:Literal["github","ga4","search"],day:date,pair=Depends(scope),user=Depends(access)):
+    if not user["admin"]:
+        raise HTTPException(403,"Owner access required")
     return sync_one(pair,source,day)
 
 
@@ -160,5 +137,7 @@ def report(pair,start,end):
 
 
 @router.get("/{org}/{project}/report")
-def dashboard(start:date,end:date,pair=Depends(scope)):
+def dashboard(start:date,end:date,pair=Depends(scope),user=Depends(access)):
+    if not user["admin"]:
+        raise HTTPException(403,"Owner access required")
     return report(pair,start,end)

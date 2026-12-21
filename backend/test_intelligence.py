@@ -30,10 +30,12 @@ def test_scope_and_import():
     headers={"Authorization":"Bearer "+os.environ["ANALYTICS_KEY"]}
     with TestClient(app) as client:
         assert client.get("/bi/projects").status_code==401
+        from test_accounts import provision
         for org in ["alpha","beta"]:
-            assert client.post("/bi/projects",headers=headers,
+            provision(client,org)
+            assert client.post("/bi/projects",
                 json={"org":org,"slug":"app","currency":"NPR"}).status_code==200
-        app.dependency_overrides[access]=lambda: {"admin":False,"orgs":["alpha"]}
+        app.dependency_overrides[access]=lambda: {"admin":True,"org":"alpha","project":None,"role":"owner"}
         try:
             for org,status in [("alpha",200),("beta",403)]:
                 for value in [45,67]:

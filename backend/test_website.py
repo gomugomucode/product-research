@@ -27,6 +27,8 @@ def test_web(monkeypatch):
     monkeypatch.setattr(web,"google_report",provider)
     monkeypatch.setenv("BI_SOURCES",'{"sample/site":{"ga4":"123"}}')
     with TestClient(app,headers={"Authorization":"Bearer "+os.environ["ANALYTICS_KEY"]}) as client:
+        from test_accounts import provision
+        provision(client,"sample")
         client.post("/bi/projects",json={"org":"sample","slug":"site","currency":"NPR"})
         path="/bi/sample/site/web?start=2024-01-01&end=2024-01-02&source=ga4&group=week"
         for _ in range(2):

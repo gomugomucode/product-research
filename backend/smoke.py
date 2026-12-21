@@ -24,8 +24,7 @@ def check():
             raise RuntimeError(path)
     for path in ("events","tools","bi/projects","health/workers"):
         test("/api/"+path,401)
-    if test("/api/bi/projects",auth=True).json()["admin"] is not True:
-        raise RuntimeError("Admin login failed")
+    test("/api/bi/projects",401,auth=True)
     if "items" not in test("/api/tools",auth=True).json():
         raise RuntimeError("Tool response missing")
     for attempt in range(36):

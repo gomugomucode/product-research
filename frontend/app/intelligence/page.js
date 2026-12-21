@@ -2,12 +2,11 @@
 import Product,{Welcome} from '../Product'
 import Website from './Website'
 import {usePathname} from 'next/navigation'
-import Script from 'next/script'
-import {useState,useRef,useEffect} from 'react'
+import Team from './Team'
+import {useState,useEffect} from 'react'
 import Trend from './Trend'
 
 const tabs=['Executive','Integrations','Projects','Competitors','Client report']
-const clientId=process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
 const iso=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10)
 const number=n=>n==null?'—':n.toLocaleString('en-US',{maximumFractionDigits:2})
 const fields=form=>Object.fromEntries(new FormData(form))
@@ -17,7 +16,7 @@ const risk=t=>t.status!=='Done' && (t.status==='Blocked'||t.due<iso(0))
 
 async function api(token,path,body){
   const r=await fetch('/api/bi/'+path,{method:body?'POST':'GET',cache:'no-store',
-    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'},
     body:body?JSON.stringify(body):undefined})
   const value=await r.json().catch(()=>null)
   if(!r.ok || !value) throw Error(typeof value?.detail==='string'?value.detail:'Check your access, fields and API connection ('+r.status+').')
@@ -30,27 +29,44 @@ export default function Intelligence(){
   const [session,setSession]=useState(null)
   const [message,say]=useState('')
   const [busy,wait]=useState(false)
-  const button=useRef(null)
-  async function login(token){
-    wait(true)
-    try{const info=await api(token,'projects');setSession({...info,token});say('')}
-    catch(e){say(e.message)}finally{wait(false)}
+  const [activate,mode]=useState(false)
+  useEffect(()=>{
+    const value=new URLSearchParams(location.hash.slice(1)).get('invite')
+    if(value){mode(value);history.replaceState(null,'',location.pathname)}
+  },[])
+  async function login(e){
+    e.preventDefault()
+    const body=fields(e.currentTarget)
+    if(activate)body.invitation=activate
+    wait(true);say('')
+    try{
+      const {token}=await api('',activate?'account/activate':'account/login',body)
+      const info=await api(token,'projects')
+      setSession({...info,token})
+      mode(false)
+    }catch(err){say(err.message)}finally{wait(false)}
   }
-  if(session) return <Workspace path={path} website={website} session={session} logout={()=>setSession(null)}/>
+  async function logout(){
+    const token=session.token
+    setSession(null)
+    try{await api(token,'account/logout',{})}
+    catch{say('Local sign-out complete. Server revocation could not be confirmed.')}
+  }
+  if(session) return <Workspace path={path} website={website} session={session} logout={logout}/>
   const signin=<>
-    <a href="/events">Event analytics ↗</a>
+    <small>{session.username} · {session.org} · {session.role}</small>
     <section className="mx-auto max-w-xl">
       <b>PRODUCT INTELLIGENCE</b><h1>{path==='/'?'Open your workspace':website?'Website Analytics & Market Trends':'Business intelligence'}</h1>
       <p>Sign in to save feedback, compare competitors and plan your roadmap.</p>
-      {clientId && <><Script src="https://accounts.google.com/gsi/client" onReady={()=>{
-        const id=window.google.accounts.id
-        id.initialize({client_id:clientId,callback:r=>login(r.credential)})
-        id.renderButton(button.current,{theme:'outline',size:'large'})
-      }}/><div ref={button}/></>}
-      <form onSubmit={e=>{e.preventDefault();login(fields(e.currentTarget).token)}}>
-        <input name="token" required type="password" placeholder="Administrator key" aria-label="Administrator key"/>
-        <button className="primary" disabled={busy}>Open workspace</button>
+      <form onSubmit={login}>
+        {activate?<p>Set a private passphrase of at least 15 characters. Your invitation works once.</p>:<>
+          <label>Workspace ID<input required name="org" maxLength={48} autoCapitalize="none"/></label>
+          <label>Username<input required name="username" maxLength={48} autoComplete="username" autoCapitalize="none"/></label>
+        </>}
+        <label>{activate?'New passphrase':'Passphrase'}<input required type="password" name="password" autoComplete={activate?'new-password':'current-password'} minLength={activate?15:1} maxLength={256}/></label>
+        <button className="primary" disabled={busy}>{activate?'Activate account':'Sign in'}</button>
       </form>
+      {activate?<button onClick={()=>mode(false)}>Back to sign-in</button>:<small>New here? Ask your workspace owner for a private invitation link.</small>}
       <p role="alert">{message}</p>
     </section>
   </>
@@ -75,7 +91,7 @@ function Workspace({session,logout,website,path}){
       if(raw.product!==undefined&&!name)throw Error('Enter a product name or URL.')
       if(/^https?:\/\//i.test(name||''))new URL(name)
       const slug=raw.slug||name?.toLowerCase().replace(/^https?:\/\//,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,48)||'product-'+Date.now()
-      const p=await api(session.token,'projects',{org:raw.org,slug,currency:raw.currency||'USD'})
+      const p=await api(session.token,'projects',{org:session.org,slug,currency:raw.currency||'USD'})
       setProjects([...projects,p]);pick(identity(p));form.reset();say('')
       if(name){
         const url=/^https?:\/\//i.test(name)?name:undefined
@@ -85,7 +101,8 @@ function Workspace({session,logout,website,path}){
   }
   return <main className="bi">
     <div className="row screen"><b>◈ Product Intelligence</b><a href="/events">Event analytics ↗</a><button onClick={logout}>Sign out</button></div>
-    <nav className="screen">{[['/','Product research'],['/intelligence','Business KPIs'],['/intelligence/analytics','Website & market trends']].map(([url,label])=><button key={url} aria-current={path===url?'page':undefined} onClick={()=>history.pushState(null,'',url)}>{label}</button>)}</nav>
+    {session.admin && <Team token={session.token} projects={projects} api={api}/>}
+    <nav className="screen">{[['/','Product research'],['/intelligence','Business KPIs'],['/intelligence/analytics','Website & market trends']].filter(([url])=>session.admin||url!=='/intelligence').map(([url,label])=><button key={url} aria-current={path===url?'page':undefined} onClick={()=>history.pushState(null,'',url)}>{label}</button>)}</nav>
     <div className="row"><b>{project || 'New workspace'}</b>
       {!!projects.length && <select className="screen" aria-label="Project" value={project} onChange={e=>pick(e.target.value)}>
         {projects.map(p=><option key={identity(p)}>{identity(p)}</option>)}
@@ -94,14 +111,14 @@ function Workspace({session,logout,website,path}){
     {session.admin && <details className="screen" open={!projects.length}>
       <summary>Add product or project</summary>
       <form onSubmit={create}>
-        {path==='/'?<><label>Workspace ID<input name="org" defaultValue={project.split('/')[0]||'research'} pattern={"[a-z0-9][a-z0-9_\\-]*"} required maxLength={48}/></label>
+        {path==='/'?<><label>Workspace ID<input name="org" value={session.org} readOnly pattern={"[a-z0-9][a-z0-9_\\-]*"} required maxLength={48}/></label>
           <label>Product name or URL<input name="product" placeholder="Product or https://…" maxLength={160} required/></label></>:['org','slug'].map(name=><label key={name}>{name==='org'?'Organization':'Project'}
-          <input name={name} required pattern={"[a-z0-9][a-z0-9_\\-]*"} maxLength={48} placeholder={name==='org'?'yarshabyte':'website'}/></label>)}
+          <input name={name} defaultValue={name==='org'?session.org:''} readOnly={name==='org'} required pattern={"[a-z0-9][a-z0-9_\\-]*"} maxLength={48} placeholder={name==='org'?'yarshabyte':'website'}/></label>)}
         <label>Currency<input name="currency" pattern="[A-Z]{3}" required defaultValue="NPR" size="5"/></label>
         <button disabled={busy}>{path==='/'?'Add product':'Create project'}</button>
       </form><p role="alert">{message}</p>
     </details>}
-    {project && path==='/' ? <Product key={project} admin={session.admin} project={project} api={(path,body)=>api(session.token,project+'/'+path,body)}/> : project && analytics ? <Website project={project} key={project} api={(path,body)=>api(session.token,project+'/'+path,body)}/> : project ? <>
+    {!session.admin && path==='/intelligence'?<section>Business reports are limited to the workspace owner. Select Product research to continue.</section>:project && path==='/' ? <Product key={project} admin={session.admin} viewer={session.role==='viewer'} project={project} api={(path,body)=>api(session.token,project+'/'+path,body)}/> : project && analytics ? <Website project={project} key={project} api={(path,body)=>api(session.token,project+'/'+path,body)}/> : project ? <>
       <nav>{tabs.map(x=><button key={x} aria-current={tab===x?'page':undefined} onClick={()=>open(x)}>{x}</button>)}</nav>
       <form onSubmit={e=>{e.preventDefault();change(fields(e.currentTarget))}}>
         <label>From<input type="date" required name="start" defaultValue={range.start}/></label>
